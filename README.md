@@ -1,76 +1,28 @@
-<div align="center">
+<a href="https://haohan-sun.github.io/haohan-sun/"><img src="assets/deep-sky.png" width="100%" alt="Procedurally rendered Milky Way star field"></a>
 
-<a href="https://haohan-sun.github.io/haohan-sun/"><img src="assets/event-horizon.gif" width="100%" alt="Animated deep-space star field and black hole accretion disk"></a>
+# Haohan Sun · 孙颢函
 
-# H A O H A N &nbsp; S U N
+**Intelligent Science and Technology, Nankai University**
 
-**孙颢函 &nbsp; / &nbsp; Nankai University**
+[Personal website ↗](https://haohan-sun.github.io/haohan-sun/) &nbsp; / &nbsp; [Repositories ↗](https://github.com/haohan-sun?tab=repositories)
 
-`EMBODIED INTELLIGENCE` &nbsp; `AUTONOMOUS SYSTEMS` &nbsp; `ASTRONOMY`
+I am an undergraduate at Nankai University with research interests in embodied intelligence, autonomous aerial systems, and computational astronomy. My work explores learning-based perception and decision-making in physical environments, as well as computational methods for astronomical survey data.
 
-*Beyond the visible.*
+## Research interests
 
-[**ENTER THE OBSERVATORY ↗**](https://haohan-sun.github.io/haohan-sun/) &nbsp; · &nbsp; [**EXPLORE REPOSITORIES ↗**](https://github.com/haohan-sun?tab=repositories)
+- **Embodied AI and autonomous systems** — world models, visual perception, adaptation, and decision-making for aerial robots.
+- **Autonomous agents** — agent architectures, evaluation, and reliable learning in dynamic environments.
+- **Computational astronomy** — time-domain survey data analysis, transient candidate identification, and astronomical image processing.
 
-</div>
+## Selected open-source projects
 
-<br>
+| Project | Description |
+| :--- | :--- |
+| [AstroScout](https://github.com/haohan-sun/AstroScout) | Astronomical transient search and survey-data exploration. |
+| [NKAA Website](https://github.com/haohan-sun/nku-astronomy-site) | Interactive website for the Nankai University Astronomy Association. |
 
-## 01 &nbsp; / &nbsp; RESEARCH FRONTIERS
+## Astronomy and photography
 
-<table>
-<tr>
-<td width="33%" valign="top">
-<h3>01 · Intelligence</h3>
-<b>Embodied intelligence</b><br><br>
-World models, autonomous aerial systems, perception and adaptation.
-</td>
-<td width="33%" valign="top">
-<h3>02 · Autonomy</h3>
-<b>Autonomous agents</b><br><br>
-Agent architectures, evaluation and reliable learning.
-</td>
-<td width="33%" valign="top">
-<h3>03 · Discovery</h3>
-<b>Computational astronomy</b><br><br>
-Survey data mining, transient detection and rare celestial events.
-</td>
-</tr>
-</table>
+My interests outside computer science include observational astronomy, wide-field astrophotography, and astronomical image processing.
 
-## 02 &nbsp; / &nbsp; SELECTED PROJECTS
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<h3><a href="https://github.com/haohan-sun/AstroScout">AstroScout</a></h3>
-<code>ASTRONOMY</code> &nbsp; <code>DATA MINING</code><br><br>
-Astronomical transient search and survey-data exploration.<br><br>
-<a href="https://github.com/haohan-sun/AstroScout">Explore repository ↗</a>
-</td>
-<td width="50%" valign="top">
-<h3><a href="https://github.com/haohan-sun/nku-astronomy-site">NKAA Website</a></h3>
-<code>WEB</code> &nbsp; <code>ASTRONOMY</code><br><br>
-An interactive experience for Nankai University Astronomy Association.<br><br>
-<a href="https://haohan-sun.github.io/nku-astronomy-site/">Visit website ↗</a>
-</td>
-</tr>
-</table>
-
-## 03 &nbsp; / &nbsp; FIELD NOTES
-
-I study Intelligent Science and Technology at Nankai University. I am interested in machines that learn, systems that act, and signals hidden in the universe.
-
-Beyond research: observational astronomy and astrophotography.
-
----
-
-<div align="center">
-
-`AI / UAV / ASTRONOMY`
-
-*The unknown is an invitation to observe.*
-
-[Personal observatory](https://haohan-sun.github.io/haohan-sun/) &nbsp; · &nbsp; [GitHub](https://github.com/haohan-sun)
-
-</div>
+<sub>Header artwork: original procedural star field, not an observational photograph.</sub>
