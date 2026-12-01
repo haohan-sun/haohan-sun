@@ -4,8 +4,6 @@
 
 [Personal website ↗](https://haohan-sun.github.io/haohan-sun/) &nbsp; · &nbsp; [Repositories ↗](https://github.com/haohan-sun?tab=repositories)
 
-<img align="right" src="assets/orion-atlas.svg" width="43%" alt="Orion star chart plotted from equatorial coordinates">
-
 I am an undergraduate interested in embodied intelligence and autonomous aerial systems, with a parallel interest in computational astronomy.
 
 My current research interests include learning-based world models, visual perception under sparse observations, adaptive decision-making, and automated analysis of astronomical survey data.
@@ -15,8 +13,6 @@ My current research interests include learning-based world models, visual percep
 - Embodied intelligence & autonomous robotics
 - World models & agent adaptation
 - Time-domain astronomy & scientific data mining
-
-<br clear="right"/>
 
 ## Selected projects
 
@@ -31,4 +27,3 @@ My current research interests include learning-based world models, visual percep
 
 Beyond computational research, I am involved in observational astronomy and astrophotography.
 
-<sub>Star atlas: an original coordinate plot using the seven Orion stars listed in the NKAA site's star catalog. It is not a photograph or a simulated galaxy.</sub>
