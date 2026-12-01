@@ -1,27 +1,48 @@
-# Haohan Sun · Beyond the Visible
+<div align="center">
 
-A bilingual personal portfolio inspired by deep-space observation and scientific visualization. Original implementation in HTML, CSS, Canvas, WebGL and vanilla JavaScript. No framework, external dependencies, API keys or build step.
+# Haohan Sun · 孙颢函
 
-## Features
+**B E Y O N D &nbsp; T H E &nbsp; V I S I B L E**
 
-- Dark, cold-blue visual identity with a WebGL black hole renderer. The shader integrates an approximate Schwarzschild null-geodesic orbit and samples a procedural thin accretion disk with approximate Doppler brightening. This is a visual model, not a validated scientific simulator. Canvas fallback is provided.
-- Canvas star field with pointer-controlled gravitational lensing based on the point-mass lens equation. Primary and secondary images use approximate magnifications; near-alignment arcs are an artistic approximation, not a ray-traced physical simulation.
-- English/Chinese switch with local preference storage.
-- Responsive navigation, keyboard focus indicators, motion toggle and system reduced-motion support.
-- Public project links only. The observatory graphic is a procedural Canvas illustration, not an astrophotograph.
+*Artificial Intelligence · Autonomous Systems · Observational Astronomy*
 
-## Preview locally
+Nankai University · Intelligent Science and Technology
 
-Open `index.html` in a browser, or run `python -m http.server 8000` in the repository root and open http://localhost:8000.
+[**Enter my personal observatory ↗**](https://haohan-sun.github.io/haohan-sun/)
 
-## Publish on GitHub Pages
+</div>
 
-In repository **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/ (root)**, then Save.
+---
 
-Expected project-site URL: https://haohan-sun.github.io/haohansun/
+### 01 / Research interests
 
-GitHub Pages must be enabled in repository settings. The source repository name is not the special user-site name `haohan-sun.github.io`; the project path is therefore required.
+| Field | Focus |
+| :--- | :--- |
+| Embodied intelligence | World models, autonomous aerial systems, perception and adaptation |
+| Autonomous agents | Agent architectures, evaluation and reliable learning |
+| Computational astronomy | Survey data mining, transient detection and rare celestial events |
 
-## Maintenance
+### 02 / Selected open-source work
 
-Edit the HTML sections for profile, research, projects and observatory. The two language variants are stored in `data-en` and `data-zh` attributes. Styles and lens simulation are in the same file for easy static hosting. Replace the observatory illustration with attributed personal photographs when available.
+| Project | Description |
+| :--- | :--- |
+| [AstroScout](https://github.com/haohan-sun/AstroScout) | Astronomical transient search and survey-data exploration |
+| [NKAA Website](https://haohan-sun.github.io/nku-astronomy-site/) | Interactive website for Nankai University Astronomy Association |
+
+### 03 / Beyond research
+
+Observational astronomy, astrophotography and the exploration of the night sky.
+
+I am interested in machines that learn, systems that act, and signals hidden in the universe.
+
+---
+
+<div align="center">
+
+[Personal website](https://haohan-sun.github.io/haohan-sun/) · [Repositories](https://github.com/haohan-sun?tab=repositories)
+
+*The unknown is an invitation to observe.*
+
+</div>
+
+<!-- Website: index.html. GitHub Pages: main / (root). The interactive site is separate from this Markdown profile; GitHub does not execute its JavaScript here. -->
