@@ -1,14 +1,14 @@
 # Haohan Sun · Beyond the Visible
 
-A bilingual personal portfolio inspired by deep-space observation and scientific visualization. Original implementation in HTML, CSS, SVG and vanilla JavaScript. No framework, external dependencies, API keys or build step.
+A bilingual personal portfolio inspired by deep-space observation and scientific visualization. Original implementation in HTML, CSS, Canvas, WebGL and vanilla JavaScript. No framework, external dependencies, API keys or build step.
 
 ## Features
 
-- Dark, cold-blue visual identity with a stylized black hole and instrument-like typography.
+- Dark, cold-blue visual identity with a WebGL black hole renderer. The shader integrates an approximate Schwarzschild null-geodesic orbit and samples a procedural thin accretion disk with approximate Doppler brightening. This is a visual model, not a validated scientific simulator. Canvas fallback is provided.
 - Canvas star field with pointer-controlled gravitational lensing based on the point-mass lens equation. Primary and secondary images use approximate magnifications; near-alignment arcs are an artistic approximation, not a ray-traced physical simulation.
 - English/Chinese switch with local preference storage.
 - Responsive navigation, keyboard focus indicators, motion toggle and system reduced-motion support.
-- Public project links only. The observatory graphic is an illustration, not an astrophotograph.
+- Public project links only. The observatory graphic is a procedural Canvas illustration, not an astrophotograph.
 
 ## Preview locally
 
