@@ -1,6 +1,6 @@
 # Haohan Sun · 孙颢函
 
-**Nankai University** · Intelligent Science and Technology
+**Nankai University** · Intelligent Science and Technology (Boling Class)
 
 [Personal website ↗](https://haohan-sun.github.io/haohan-sun/) &nbsp; · &nbsp; [Repositories ↗](https://github.com/haohan-sun?tab=repositories)
 
