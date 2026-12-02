@@ -52,7 +52,61 @@ let w=0,h=0,dpr=1,stars=[],travelStars=[],raf=0,dirty=true,enabled=!reduced.matc
 const pointer={x:0,y:0,tx:0,ty:0,power:0,active:false,initialized:false};
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 // A sparse perspective layer: distant points approach, brighten slightly and fade before passing the observer.
-const travelRandom=rng(912735),clampTravel=(v,a,b)=>Math.max(a,Math.min(b,v));
+const travelRandom=rng(912735),eventRandom=rng(782613),clampTravel=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Stylized H-R populations; weights describe visual composition, not astrophysical occurrence rates.
+const starTypes=[
+ {name:"O main sequence",weight:1,color:"163,190,255",size:1.22,lum:1.25,explode:true},
+ {name:"B main sequence",weight:5,color:"181,207,255",size:1.12,lum:1.16,explode:true},
+ {name:"A main sequence",weight:11,color:"221,232,255",size:1.03,lum:1.08},
+ {name:"F main sequence",weight:13,color:"247,244,230",size:1,lum:1},
+ {name:"G main sequence",weight:18,color:"255,235,185",size:.95,lum:.94},
+ {name:"K main sequence",weight:19,color:"255,197,147",size:.90,lum:.88},
+ {name:"M main sequence",weight:20,color:"244,151,120",size:.82,lum:.75},
+ {name:"Red giant",weight:5,color:"255,169,112",size:1.20,lum:1.12},
+ {name:"Red supergiant",weight:1,color:"255,139,105",size:1.34,lum:1.24,explode:true},
+ {name:"Blue supergiant",weight:1,color:"171,202,255",size:1.34,lum:1.24,explode:true},
+ {name:"White dwarf",weight:6,color:"203,223,255",size:.73,lum:.82}
+];
+const variableTypes=[
+ {name:"Cepheid",weight:3,color:"255,229,173",size:1.12,lum:1.08,period:[4,9],amplitude:.75},
+ {name:"RR Lyrae",weight:3,color:"218,232,255",size:1,lum:1.05,period:[2,4],amplitude:.7},
+ {name:"Mira",weight:2,color:"255,138,103",size:1.15,lum:1.05,period:[9,17],amplitude:1.55},
+ {name:"Eclipsing binary",weight:4,color:"229,239,255",size:1,lum:1.05,period:[4,8],amplitude:1.1},
+ {name:"Delta Scuti",weight:2,color:"245,241,218",size:.97,lum:1,period:[1.4,2.8],amplitude:.22},
+ {name:"Flare star",weight:2,color:"255,164,135",size:.86,lum:.9,period:[8,19],amplitude:1.4}
+];
+let skyTime=0,nextNova=9+eventRandom()*8,nova=null;
+function weightedType(list,r){let total=0;for(const t of list)total+=t.weight;let v=r()*total;for(const t of list){v-=t.weight;if(v<0)return t}return list[list.length-1]}
+function assignStellarType(s,r){
+ const variable=r()<.045,t=weightedType(variable?variableTypes:starTypes,r);
+ s.type=t;s.color=t.color;s.size*=t.size;s.alpha=Math.min(.9,s.alpha*t.lum);
+ s.phase=r()*Math.PI*2;
+ if(variable){s.period=t.period[0]+r()*(t.period[1]-t.period[0]);s.amplitude=t.amplitude*(.8+r()*.4)}
+ else{s.period=0;s.amplitude=0}
+ return s;
+}
+function variableFlux(s,time){
+ if(!s.period)return 1;
+ const p=((time/s.period+s.phase/(Math.PI*2))%1+1)%1;
+ let mag=0;
+ switch(s.type.name){
+ case "Cepheid":case "RR Lyrae":mag=s.amplitude*(p<.18?1-p/.18:(p-.18)/.82)*.9;break;
+ case "Mira":case "Delta Scuti":mag=s.amplitude*(1-Math.cos(2*Math.PI*p))*.5;break;
+ case "Eclipsing binary":{const primary=Math.min(p,1-p),secondary=Math.abs(p-.5);mag=s.amplitude*(Math.exp(-Math.pow(primary/.055,2))+.42*Math.exp(-Math.pow(secondary/.075,2)));break}
+ case "Flare star":mag=-s.amplitude*(p<.055? p/.055:Math.exp(-(p-.055)/.045));break;
+ }
+ return Math.pow(10,-.4*mag);
+}
+function novaEnvelope(age){if(age<0||age>12)return 0;return age<.24?Math.pow(age/.24,.55):Math.exp(-(age-.24)/2.9)*clampTravel((12-age)/1.7,0,1)}
+function updateNova(dt){
+ skyTime+=Math.max(0,Math.min(dt,50))*.001;
+ if(nova&&skyTime-nova.start>12){nova.star.remnant=true;nova=null;nextNova=skyTime+23+eventRandom()*26}
+ if(!nova&&skyTime>=nextNova){
+  const candidates=stars.filter(s=>s.type.explode&&!s.remnant&&s.x>w*.08&&s.x<w*.92&&((s.y-scroll*s.depth)%h+h)%h>h*.12&&((s.y-scroll*s.depth)%h+h)%h<h*.88);
+  if(candidates.length){nova={star:candidates[Math.floor(eventRandom()*candidates.length)],start:skyTime}}
+  else nextNova=skyTime+10;
+ }
+}
 function resetTravelStar(s,initial=false){
  const angle=travelRandom()*Math.PI*2,rad=.12+Math.pow(travelRandom(),.72)*1.05;
  s.x=Math.cos(angle)*rad;s.y=Math.sin(angle)*rad;
@@ -60,8 +114,7 @@ function resetTravelStar(s,initial=false){
  s.speed=.14+travelRandom()*.13;
  s.size=.62+Math.pow(travelRandom(),2)*.58;
  s.alpha=.48+travelRandom()*.37;
- s.color=travelRandom()<.23?"190,215,255":"234,242,255";
- return s;
+ return assignStellarType(s,travelRandom);
 }
 function drawTravelStars(dt,R,px,py){
  const scale=Math.min(w,h)*.72,cx=w*.50,cy=h*.48;
@@ -72,11 +125,11 @@ function drawTravelStars(dt,R,px,py){
   if(x< -12||x>w+12||y< -12||y>h+12){resetTravelStar(s);continue}
   const size=clampTravel(s.size*(.55+.95/s.z),.45,2.15);
   const fadeIn=clampTravel((2.2-s.z)/.32,0,1),fadeOut=clampTravel((s.z-.48)/.19,0,1);
-  const a=s.alpha*fadeIn*fadeOut*clampTravel(.65+.50/s.z,0,1);
+  const a=Math.min(.95,s.alpha*fadeIn*fadeOut*clampTravel(.65+.50/s.z,0,1)*variableFlux(s,skyTime));
   drawLensedStar(x,y,size,a,s.color,R,px,py);
  }
 }
-function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);const r=rng(80126),n=Math.min(1800,Math.max(330,Math.round(w*h/1050)));stars=[];for(let i=0;i<n;i++){const band=i<n*.26,x=r()*w,y=band?((h*.16+x*.45+(r()+r()+r()-1.5)*h*.33)%h+h)%h:r()*h;stars.push({x,y,size:.35+Math.pow(r(),5)*1.8,alpha:.13+r()*.58,phase:r()*6.28,depth:.03+r()*.1,color:r()<.17?"190,215,255":"234,242,255"})}travelStars=Array.from({length:Math.max(24,Math.min(78,Math.round(w*h/22000)))},()=>resetTravelStar({},true));dirty=true;draw(performance.now());wake()}
+function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);const r=rng(80126),n=Math.min(1800,Math.max(330,Math.round(w*h/1050)));stars=[];nova=null;nextNova=skyTime+9+eventRandom()*8;for(let i=0;i<n;i++){const band=i<n*.26,x=r()*w,y=band?((h*.16+x*.45+(r()+r()+r()-1.5)*h*.33)%h+h)%h:r()*h;stars.push(assignStellarType({x,y,size:.35+Math.pow(r(),5)*1.8,alpha:.13+r()*.58,depth:.03+r()*.1},r))}travelStars=Array.from({length:Math.max(24,Math.min(78,Math.round(w*h/22000)))},()=>resetTravelStar({},true));dirty=true;draw(performance.now());wake()}
 function dot(x,y,s,a,c){if(a<.015||x< -20||x>w+20||y< -20||y>h+20)return;ctx.fillStyle="rgba("+c+","+Math.min(.95,a)+")";ctx.beginPath();ctx.arc(x,y,s,0,Math.PI*2);ctx.fill()}
 function arc(x,y,r,angle,span,size,alpha,color){if(alpha<.025)return;ctx.strokeStyle="rgba("+color+","+Math.min(.95,alpha)+")";ctx.lineWidth=Math.max(.5,size*1.1);ctx.lineCap="round";ctx.beginPath();ctx.arc(x,y,r,angle-span/2,angle+span/2);ctx.stroke()}
 function drawLensedStar(x,y,size,a,color,R,px,py){
@@ -102,8 +155,28 @@ function drawLensedStar(x,y,size,a,color,R,px,py){
   else dot(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,size*.75,secondaryAlpha,color);
  }
 }
+// Diffraction spikes are an illustrative optical effect, not physical stellar rays.
+function drawNovaOptics(x,y,p){
+ if(p<.012)return;
+ const radius=9+18*p,spike=5+19*p,g=ctx.createRadialGradient(x,y,0,x,y,radius);
+ g.addColorStop(0,"rgba(224,236,255,"+(.55*p)+")");g.addColorStop(.18,"rgba(173,207,255,"+(.20*p)+")");g.addColorStop(1,"rgba(152,185,255,0)");
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<4;i++){const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a),line=ctx.createLinearGradient(x,y,x+dx*spike,y+dy*spike);line.addColorStop(0,"rgba(247,250,255,"+(.86*p)+")");line.addColorStop(1,"rgba(247,250,255,0)");ctx.strokeStyle=line;ctx.lineWidth=.7+p*.45;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx*spike,y+dy*spike);ctx.stroke()}
+}
+function drawNova(x,y,s,p,R,px,py){
+ if(p<=0)return;
+ const b=Math.hypot(x-px,y-py);
+ if(R<1||b>=4*R)drawNovaOptics(x,y,p);
+ else{
+  const beta=Math.max(b,.8),angle=Math.atan2(y-py,x-px),q=Math.sqrt(beta*beta+4*R*R),u=beta/R,fade=1-clampTravel((u-2.5)/1.5,0,1),primary=beta+((beta+q)/2-beta)*fade;
+  drawNovaOptics(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,p*.8);
+  const minus=(q-beta)/2;if(b<R*1.5)drawNovaOptics(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,p*.25*fade);
+ }
+ drawLensedStar(x,y,Math.min(3.6,s.size+2.7*p),Math.min(1,s.alpha+p), "238,245,255",R,px,py);
+}
 function draw(now,dt=0){ctx.clearRect(0,0,w,h);const R=Math.min(100,Math.max(68,w*.065))*pointer.power,px=pointer.x,py=pointer.y,animated=!reduced.matches;
- for(const s of stars){const x=s.x,y=((s.y-scroll*s.depth)%h+h)%h,a=s.alpha*(animated?.86+.14*Math.sin(now*.00065+s.phase):1);drawLensedStar(x,y,s.size,a,s.color,R,px,py)}
+ if(animated)updateNova(dt);
+ for(const s of stars){const x=s.x,y=((s.y-scroll*s.depth)%h+h)%h;if(animated&&nova&&nova.star===s){drawNova(x,y,s,novaEnvelope(skyTime-nova.start),R,px,py);continue}const a=Math.min(.95,s.alpha*(s.remnant?.13:1)*(animated?variableFlux(s,skyTime)*(.92+.08*Math.sin(now*.00065+s.phase)):1));drawLensedStar(x,y,s.remnant?.42:s.size,a,s.color,R,px,py)}
  if(animated)drawTravelStars(dt,R,px,py);
 if(R>1){const g=ctx.createRadialGradient(px,py,0,px,py,R*.27);g.addColorStop(0,"rgba(2,4,8,"+(.72*pointer.power)+")");g.addColorStop(1,"rgba(2,4,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R*.27,0,Math.PI*2);ctx.fill()}}
 function frame(now){raf=0;if(!visible)return;const dt=Math.min(50,now-(last||now));last=now;const target=enabled&&pointer.active?1:0,k=1-Math.exp(-dt/42);pointer.x+=(pointer.tx-pointer.x)*k;pointer.y+=(pointer.ty-pointer.y)*k;pointer.power+=(target-pointer.power)*k;if(!reduced.matches||dirty){draw(now,dt);dirty=false}if(!reduced.matches)raf=requestAnimationFrame(frame)}
