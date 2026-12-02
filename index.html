@@ -78,8 +78,8 @@ const variableTypes=[
 let skyTime=0,nextNova=9+eventRandom()*8,nova=null;
 function weightedType(list,r){let total=0;for(const t of list)total+=t.weight;let v=r()*total;for(const t of list){v-=t.weight;if(v<0)return t}return list[list.length-1]}
 function assignStellarType(s,r){
- const variable=r()<.045,t=weightedType(variable?variableTypes:starTypes,r);
- s.type=t;s.color=t.color;s.size*=t.size;s.alpha=Math.min(.9,s.alpha*t.lum);
+ const roll=r(),planet=roll<.004,variable=!planet&&roll<.049,t=planet?{name:"Planet",color:r()<.5?"185,213,236":"232,200,153",size:1.7,lum:.85}:weightedType(variable?variableTypes:starTypes,r);
+ s.type=t;s.color=t.color;s.planet=planet;s.size*=t.size;s.alpha=Math.min(.9,s.alpha*t.lum);if(planet){s.size=Math.max(1.15,Math.min(2.8,s.size));s.alpha=Math.max(.38,s.alpha)}
  s.phase=r()*Math.PI*2;
  if(variable){s.period=t.period[0]+r()*(t.period[1]-t.period[0]);s.amplitude=t.amplitude*(.8+r()*.4)}
  else{s.period=0;s.amplitude=0}
@@ -126,57 +126,85 @@ function drawTravelStars(dt,R,px,py){
   const size=clampTravel(s.size*(.55+.95/s.z),.45,2.15);
   const fadeIn=clampTravel((2.2-s.z)/.32,0,1),fadeOut=clampTravel((s.z-.48)/.19,0,1);
   const a=Math.min(.95,s.alpha*fadeIn*fadeOut*clampTravel(.65+.50/s.z,0,1)*variableFlux(s,skyTime));
-  drawLensedStar(x,y,size,a,s.color,R,px,py);
+  drawLensedStar(x,y,size,a,s.color,R,px,py,s.planet);
  }
 }
 function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);const r=rng(80126),n=Math.min(1800,Math.max(330,Math.round(w*h/1050)));stars=[];nova=null;nextNova=skyTime+9+eventRandom()*8;for(let i=0;i<n;i++){const band=i<n*.26,x=r()*w,y=band?((h*.16+x*.45+(r()+r()+r()-1.5)*h*.33)%h+h)%h:r()*h;stars.push(assignStellarType({x,y,size:.35+Math.pow(r(),5)*1.8,alpha:.13+r()*.58,depth:.03+r()*.1},r))}travelStars=Array.from({length:Math.max(24,Math.min(78,Math.round(w*h/22000)))},()=>resetTravelStar({},true));dirty=true;draw(performance.now());wake()}
-function dot(x,y,s,a,c){if(a<.015||x< -20||x>w+20||y< -20||y>h+20)return;ctx.fillStyle="rgba("+c+","+Math.min(.95,a)+")";ctx.beginPath();ctx.arc(x,y,s,0,Math.PI*2);ctx.fill()}
-function arc(x,y,r,angle,span,size,alpha,color){if(alpha<.025)return;ctx.strokeStyle="rgba("+color+","+Math.min(.95,alpha)+")";ctx.lineWidth=Math.max(.5,size*1.1);ctx.lineCap="round";ctx.beginPath();ctx.arc(x,y,r,angle-span/2,angle+span/2);ctx.stroke()}
-function drawLensedStar(x,y,size,a,color,R,px,py){
- if(a<.015)return;
- if(R<1){dot(x,y,size,a,color);return}
+// Cache the optical point-spread profile. Smooth Gaussian-like cores and faint wings.
+const opticalSprites=new Map();
+function sprite(color,planet){
+ const key=color+"|"+(planet?1:0);if(opticalSprites.has(key))return opticalSprites.get(key);
+ const c=document.createElement("canvas");c.width=c.height=48;const g=c.getContext("2d");
+ const p=g.createRadialGradient(24,24,0,24,24,24);
+ p.addColorStop(0,planet?"rgba(246,244,230,0.95)":"rgba(255,255,255,0.98)");
+ p.addColorStop(.13,"rgba("+color+",0.94)");
+ p.addColorStop(.26,"rgba("+color+",0.54)");
+ p.addColorStop(.43,"rgba("+color+",0.17)");
+ p.addColorStop(.67,"rgba("+color+",0.035)");
+ p.addColorStop(1,"rgba("+color+",0)");
+ g.fillStyle=p;g.fillRect(0,0,48,48);opticalSprites.set(key,c);return c;
+}
+function dot(x,y,size,a,color,planet=false){
+ if(a<.012||x< -30||x>w+30||y< -30||y>h+30)return;
+ const radius=Math.max(.9,size*(planet?2.35:2.55));ctx.globalAlpha=Math.min(1,a);
+ ctx.drawImage(sprite(color,planet),x-radius,y-radius,radius*2,radius*2);ctx.globalAlpha=1;
+}
+// Soft, tangentially extended images with tapered ends instead of solid strokes.
+function arc(x,y,r,angle,span,size,alpha,color,planet=false){
+ if(alpha<.02)return;
+ const count=Math.max(3,Math.min(17,Math.ceil(r*span/Math.max(.8,size*1.3))));
+ for(let i=0;i<count;i++){
+  const u=count===1?0:i/(count-1)*2-1,theta=angle+u*span*.5;
+  const envelope=Math.exp(-3.6*u*u);
+  dot(x+Math.cos(theta)*r,y+Math.sin(theta)*r,size*.85,alpha*envelope*(.56+.44/count),color,planet);
+ }
+}
+// All source positions, including the diffraction-spike samples, share this lens mapping.
+function lensImages(x,y,R,px,py){
  const dx=x-px,dy=y-py,b=Math.hypot(dx,dy);
- if(b>=R*4){dot(x,y,size,a,color);return}
- const beta=Math.max(b,.8),angle=Math.atan2(dy,dx),u=beta/R,q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2;
- const fade=1-clampTravel((u-2.5)/1.5,0,1),mag=(u*u+2)/(u*Math.sqrt(u*u+4)),muPlus=Math.min(3,(mag+1)/2),muMinus=Math.min(2,(mag-1)/2);
- const primary=beta+(plus-beta)*fade,secondaryAlpha=a*muMinus*fade;
- // Exaggerated, smoothly tapered tangential shear for a readable interactive lens.
- // A continuous arc blends into the undeformed point outside the lens.
- const shear=Math.exp(-u*u/1.55)*fade,span=Math.min(1.45, .68*shear*pointer.power);
- const width=size*Math.min(1.35,Math.sqrt(muPlus));
- if(span*primary>size*2.4){
-  arc(px,py,primary,angle,span,width*.65,a*muPlus,color);
- }else{
-  dot(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,width,a*muPlus,color);
- }
- if(secondaryAlpha>.025){
-  const span2=Math.min(1.2,span*.8);
-  if(span2*minus>size*2.4)arc(px,py,minus,angle+Math.PI,span2,size*.55,secondaryAlpha,color);
-  else dot(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,size*.75,secondaryAlpha,color);
+ if(R<1||b>=R*4)return [{x,y,mag:1,r:0,theta:0,span:0}];
+ const beta=Math.max(b,.8),theta=Math.atan2(dy,dx),u=beta/R,q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2;
+ const fade=1-clampTravel((u-2.5)/1.5,0,1),mag=(u*u+2)/(u*Math.sqrt(u*u+4)),primary=beta+(plus-beta)*fade;
+ const span=Math.min(1.45,.68*Math.exp(-u*u/1.55)*fade*pointer.power);
+ const out=[{x:px+Math.cos(theta)*primary,y:py+Math.sin(theta)*primary,mag:Math.min(3,(mag+1)/2),r:primary,theta,span}];
+ const secondary=Math.min(2,(mag-1)/2)*fade;
+ if(secondary>.015)out.push({x:px-Math.cos(theta)*minus,y:py-Math.sin(theta)*minus,mag:secondary,r:minus,theta:theta+Math.PI,span:span*.8});
+ return out;
+}
+function drawLensedStar(x,y,size,a,color,R,px,py,planet=false){
+ if(a<.012)return;
+ for(const image of lensImages(x,y,R,px,py)){
+  const width=size*Math.min(1.35,Math.sqrt(Math.max(1,image.mag))),alpha=a*image.mag;
+  if(image.r*image.span>size*2.4)arc(px,py,image.r,image.theta,image.span,width*.85,alpha,color,planet);
+  else dot(image.x,image.y,width,alpha,color,planet);
  }
 }
-// Diffraction spikes are an illustrative optical effect, not physical stellar rays.
-function drawNovaOptics(x,y,p){
- if(p<.012)return;
- const radius=9+18*p,spike=5+19*p,g=ctx.createRadialGradient(x,y,0,x,y,radius);
- g.addColorStop(0,"rgba(224,236,255,"+(.55*p)+")");g.addColorStop(.18,"rgba(173,207,255,"+(.20*p)+")");g.addColorStop(1,"rgba(152,185,255,0)");
- ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
- for(let i=0;i<4;i++){const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a),line=ctx.createLinearGradient(x,y,x+dx*spike,y+dy*spike);line.addColorStop(0,"rgba(247,250,255,"+(.86*p)+")");line.addColorStop(1,"rgba(247,250,255,0)");ctx.strokeStyle=line;ctx.lineWidth=.7+p*.45;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx*spike,y+dy*spike);ctx.stroke()}
-}
+// Render fine, pointed diffraction spikes as tapered optical samples in the source plane.
+// Lensing every sample bends both the central glow and the spikes with the surrounding stars.
 function drawNova(x,y,s,p,R,px,py){
- if(p<=0)return;
- const b=Math.hypot(x-px,y-py);
- if(R<1||b>=4*R)drawNovaOptics(x,y,p);
- else{
-  const beta=Math.max(b,.8),angle=Math.atan2(y-py,x-px),q=Math.sqrt(beta*beta+4*R*R),u=beta/R,fade=1-clampTravel((u-2.5)/1.5,0,1),primary=beta+((beta+q)/2-beta)*fade;
-  drawNovaOptics(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,p*.8);
-  const minus=(q-beta)/2;if(b<R*1.5)drawNovaOptics(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,p*.25*fade);
+ if(p<=.001)return;
+ const color="213,231,255",core=Math.min(3.1,s.size+1.6*p),angle=.16+s.phase*.035;
+ for(const image of lensImages(x,y,R,px,py)){
+  const strength=Math.min(1,p*image.mag),haloRadius=9+15*p,g=ctx.createRadialGradient(image.x,image.y,0,image.x,image.y,haloRadius);
+  g.addColorStop(0,"rgba(231,243,255,"+(.25*strength)+")");g.addColorStop(.16,"rgba(196,221,255,"+(.15*strength)+")");g.addColorStop(.48,"rgba(169,203,255,"+(.028*strength)+")");g.addColorStop(1,"rgba(160,195,255,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(image.x,image.y,haloRadius,0,Math.PI*2);ctx.fill();
  }
- drawLensedStar(x,y,Math.min(3.6,s.size+2.7*p),Math.min(1,s.alpha+p), "238,245,255",R,px,py);
+ // Each thin tapered ray has independent length and a continuous intensity falloff.
+ for(let j=0;j<4;j++){
+  const theta=angle+j*Math.PI/2,length=(j%2? .76:1)*(7+24*p),steps=Math.max(12,Math.ceil(length*1.5));
+  for(let k=1;k<=steps;k++){
+   const t=k/steps,dist=length*t,opacity=p*.80*Math.pow(1-t,2.05),width=.17+.56*p*Math.pow(1-t,1.6);
+   if(opacity<.012)continue;
+   for(const image of lensImages(x+Math.cos(theta)*dist,y+Math.sin(theta)*dist,R,px,py)){
+    dot(image.x,image.y,width,opacity*Math.min(1.3,image.mag),"236,245,255");
+   }
+  }
+ }
+ drawLensedStar(x,y,core,Math.min(1,s.alpha*.45+p),color,R,px,py);
 }
 function draw(now,dt=0){ctx.clearRect(0,0,w,h);const R=Math.min(100,Math.max(68,w*.065))*pointer.power,px=pointer.x,py=pointer.y,animated=!reduced.matches;
  if(animated)updateNova(dt);
- for(const s of stars){const x=s.x,y=((s.y-scroll*s.depth)%h+h)%h;if(animated&&nova&&nova.star===s){drawNova(x,y,s,novaEnvelope(skyTime-nova.start),R,px,py);continue}const a=Math.min(.95,s.alpha*(s.remnant?.13:1)*(animated?variableFlux(s,skyTime)*(.92+.08*Math.sin(now*.00065+s.phase)):1));drawLensedStar(x,y,s.remnant?.42:s.size,a,s.color,R,px,py)}
+ for(const s of stars){const x=s.x,y=((s.y-scroll*s.depth)%h+h)%h;if(animated&&nova&&nova.star===s){drawNova(x,y,s,novaEnvelope(skyTime-nova.start),R,px,py);continue}const a=Math.min(.95,s.alpha*(s.remnant?.13:1)*(animated?variableFlux(s,skyTime)*(.92+.08*Math.sin(now*.00065+s.phase)):1));drawLensedStar(x,y,s.remnant?.42:s.size,a,s.color,R,px,py,s.planet)}
  if(animated)drawTravelStars(dt,R,px,py);
 if(R>1){const g=ctx.createRadialGradient(px,py,0,px,py,R*.27);g.addColorStop(0,"rgba(2,4,8,"+(.72*pointer.power)+")");g.addColorStop(1,"rgba(2,4,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R*.27,0,Math.PI*2);ctx.fill()}}
 function frame(now){raf=0;if(!visible)return;const dt=Math.min(50,now-(last||now));last=now;const target=enabled&&pointer.active?1:0,k=1-Math.exp(-dt/42);pointer.x+=(pointer.tx-pointer.x)*k;pointer.y+=(pointer.ty-pointer.y)*k;pointer.power+=(target-pointer.power)*k;if(!reduced.matches||dirty){draw(now,dt);dirty=false}if(!reduced.matches)raf=requestAnimationFrame(frame)}
