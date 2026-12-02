@@ -149,15 +149,13 @@ function dot(x,y,size,a,color,planet=false){
  const radius=Math.max(.9,size*(planet?2.35:2.55));ctx.globalAlpha=Math.min(1,a);
  ctx.drawImage(sprite(color,planet),x-radius,y-radius,radius*2,radius*2);ctx.globalAlpha=1;
 }
-// Soft, tangentially extended images with tapered ends instead of solid strokes.
+// Continuous arc strokes restore the previous lens appearance. A faint wider stroke softens the edge.
 function arc(x,y,r,angle,span,size,alpha,color,planet=false){
- if(alpha<.02)return;
- const count=Math.max(3,Math.min(17,Math.ceil(r*span/Math.max(.8,size*1.3))));
- for(let i=0;i<count;i++){
-  const u=count===1?0:i/(count-1)*2-1,theta=angle+u*span*.5;
-  const envelope=Math.exp(-3.6*u*u);
-  dot(x+Math.cos(theta)*r,y+Math.sin(theta)*r,size*.85,alpha*envelope*(.56+.44/count),color,planet);
- }
+ if(alpha<.025)return;
+ const width=Math.max(.5,size*1.1),opacity=Math.min(.95,alpha);
+ ctx.lineCap="round";ctx.beginPath();ctx.arc(x,y,r,angle-span/2,angle+span/2);
+ ctx.strokeStyle="rgba("+color+","+(opacity*.11)+")";ctx.lineWidth=width*2.6;ctx.stroke();
+ ctx.strokeStyle="rgba("+color+","+opacity+")";ctx.lineWidth=width;ctx.stroke();
 }
 // All source positions, including the diffraction-spike samples, share this lens mapping.
 function lensImages(x,y,R,px,py){
@@ -172,11 +170,26 @@ function lensImages(x,y,R,px,py){
  return out;
 }
 function drawLensedStar(x,y,size,a,color,R,px,py,planet=false){
- if(a<.012)return;
- for(const image of lensImages(x,y,R,px,py)){
-  const width=size*Math.min(1.35,Math.sqrt(Math.max(1,image.mag))),alpha=a*image.mag;
-  if(image.r*image.span>size*2.4)arc(px,py,image.r,image.theta,image.span,width*.85,alpha,color,planet);
-  else dot(image.x,image.y,width,alpha,color,planet);
+ if(a<.015)return;
+ if(R<1){dot(x,y,size,a,color,planet);return}
+ const dx=x-px,dy=y-py,b=Math.hypot(dx,dy);
+ if(b>=R*4){dot(x,y,size,a,color,planet);return}
+ const beta=Math.max(b,.8),angle=Math.atan2(dy,dx),u=beta/R,q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2;
+ const fade=1-clampTravel((u-2.5)/1.5,0,1),mag=(u*u+2)/(u*Math.sqrt(u*u+4)),muPlus=Math.min(3,(mag+1)/2),muMinus=Math.min(2,(mag-1)/2);
+ const primary=beta+(plus-beta)*fade,secondaryAlpha=a*muMinus*fade;
+ // Exaggerated, smoothly tapered tangential shear for a readable interactive lens.
+ // A continuous arc blends into the undeformed point outside the lens.
+ const shear=Math.exp(-u*u/1.55)*fade,span=Math.min(1.45, .68*shear*pointer.power);
+ const width=size*Math.min(1.35,Math.sqrt(muPlus));
+ if(span*primary>size*2.4){
+  arc(px,py,primary,angle,span,width*.65,a*muPlus,color,planet);
+ }else{
+  dot(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,width,a*muPlus,color,planet);
+ }
+ if(secondaryAlpha>.025){
+  const span2=Math.min(1.2,span*.8);
+  if(span2*minus>size*2.4)arc(px,py,minus,angle+Math.PI,span2,size*.55,secondaryAlpha,color,planet);
+  else dot(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,size*.75,secondaryAlpha,color,planet);
  }
 }
 // Render fine, pointed diffraction spikes as tapered optical samples in the source plane.
