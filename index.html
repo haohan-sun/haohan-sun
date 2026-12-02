@@ -149,48 +149,38 @@ function dot(x,y,size,a,color,planet=false){
  const radius=Math.max(.9,size*(planet?2.35:2.55));ctx.globalAlpha=Math.min(1,a);
  ctx.drawImage(sprite(color,planet),x-radius,y-radius,radius*2,radius*2);ctx.globalAlpha=1;
 }
-// Continuous arc strokes restore the previous lens appearance. A faint wider stroke softens the edge.
-function arc(x,y,r,angle,span,size,alpha,color,planet=false){
- if(alpha<.025)return;
- const width=Math.max(.5,size*1.1),opacity=Math.min(.95,alpha);
- ctx.lineCap="round";ctx.beginPath();ctx.arc(x,y,r,angle-span/2,angle+span/2);
- ctx.strokeStyle="rgba("+color+","+(opacity*.11)+")";ctx.lineWidth=width*2.6;ctx.stroke();
- ctx.strokeStyle="rgba("+color+","+opacity+")";ctx.lineWidth=width;ctx.stroke();
-}
-// All source positions, including the diffraction-spike samples, share this lens mapping.
+// Original small-radius point-mass lens. Smooth spatial falloff, no artificial trails.
+function smoothLens(t){t=clampTravel(t,0,1);return t*t*(3-2*t)}
 function lensImages(x,y,R,px,py){
  const dx=x-px,dy=y-py,b=Math.hypot(dx,dy);
- if(R<1||b>=R*4)return [{x,y,mag:1,r:0,theta:0,span:0}];
- const beta=Math.max(b,.8),theta=Math.atan2(dy,dx),u=beta/R,q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2;
- const fade=1-clampTravel((u-2.5)/1.5,0,1),mag=(u*u+2)/(u*Math.sqrt(u*u+4)),primary=beta+(plus-beta)*fade;
- const span=Math.min(1.45,.68*Math.exp(-u*u/1.55)*fade*pointer.power);
- const out=[{x:px+Math.cos(theta)*primary,y:py+Math.sin(theta)*primary,mag:Math.min(3,(mag+1)/2),r:primary,theta,span}];
- const secondary=Math.min(2,(mag-1)/2)*fade;
- if(secondary>.015)out.push({x:px-Math.cos(theta)*minus,y:py-Math.sin(theta)*minus,mag:secondary,r:minus,theta:theta+Math.PI,span:span*.8});
- return out;
+ if(R<=.001||b>=3*R)return [{x,y,mag:1,theta:0,stretch:1}];
+ const beta=Math.max(b,1),u=beta/R,q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2;
+ const fade=1-smoothLens((b/R-1.65)/1.35);
+ const strength=smoothLens(R/4);
+ // Regularize exact alignment over a tiny core so the image never jumps across the cursor.
+ const core=smoothLens(b/2.5),theta=Math.atan2(dy,dx),ux=b>0?dx/b:0,uy=b>0?dy/b:0;
+ const primary=b+(plus-beta)*fade*strength;
+ const mag=(u*u+2)/(u*Math.sqrt(u*u+4));
+ const primaryMag=1+(Math.min(5,(mag+1)/2)-1)*fade*strength;
+ const secondaryMag=Math.min(3,(mag-1)/2)*fade*strength*core;
+ const radius=primary*core+b*(1-core);
+ const stretch=1+.55*Math.exp(-u*u*1.2)*fade*strength*core;
+ return [{x:px+ux*radius,y:py+uy*radius,mag:primaryMag,theta,stretch},
+ {x:px-ux*minus*core,y:py-uy*minus*core,mag:secondaryMag,theta:theta+Math.PI,stretch}];
+}
+function drawCompactImage(image,size,a,color,planet){
+ const alpha=a*image.mag;if(alpha<.012)return;
+ const width=size*Math.min(1.65,Math.sqrt(Math.max(1,image.mag)));
+ if(image.stretch<1.001){dot(image.x,image.y,width,alpha,color,planet);return}
+ // A compact elliptical PSF follows the lens shear without turning a star into a line.
+ const radius=Math.max(.9,width*(planet?2.35:2.55));
+ ctx.save();ctx.translate(image.x,image.y);ctx.rotate(image.theta+Math.PI/2);
+ ctx.scale(image.stretch,1/Math.sqrt(image.stretch));ctx.globalAlpha=Math.min(1,alpha);
+ ctx.drawImage(sprite(color,planet),-radius,-radius,radius*2,radius*2);ctx.restore();
 }
 function drawLensedStar(x,y,size,a,color,R,px,py,planet=false){
- if(a<.015)return;
- if(R<1){dot(x,y,size,a,color,planet);return}
- const dx=x-px,dy=y-py,b=Math.hypot(dx,dy);
- if(b>=R*4){dot(x,y,size,a,color,planet);return}
- const beta=Math.max(b,.8),angle=Math.atan2(dy,dx),u=beta/R,q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2;
- const fade=1-clampTravel((u-2.5)/1.5,0,1),mag=(u*u+2)/(u*Math.sqrt(u*u+4)),muPlus=Math.min(3,(mag+1)/2),muMinus=Math.min(2,(mag-1)/2);
- const primary=beta+(plus-beta)*fade,secondaryAlpha=a*muMinus*fade;
- // Exaggerated, smoothly tapered tangential shear for a readable interactive lens.
- // A continuous arc blends into the undeformed point outside the lens.
- const shear=Math.exp(-u*u/1.55)*fade,span=Math.min(1.45, .68*shear*pointer.power);
- const width=size*Math.min(1.35,Math.sqrt(muPlus));
- if(span*primary>size*2.4){
-  arc(px,py,primary,angle,span,width*.65,a*muPlus,color,planet);
- }else{
-  dot(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,width,a*muPlus,color,planet);
- }
- if(secondaryAlpha>.025){
-  const span2=Math.min(1.2,span*.8);
-  if(span2*minus>size*2.4)arc(px,py,minus,angle+Math.PI,span2,size*.55,secondaryAlpha,color,planet);
-  else dot(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,size*.75,secondaryAlpha,color,planet);
- }
+ if(a<.012)return;
+ for(const image of lensImages(x,y,R,px,py))drawCompactImage(image,size,a,color,planet);
 }
 // Render fine, pointed diffraction spikes as tapered optical samples in the source plane.
 // Lensing every sample bends both the central glow and the spikes with the surrounding stars.
@@ -209,18 +199,18 @@ function drawNova(x,y,s,p,R,px,py){
    const t=k/steps,dist=length*t,opacity=p*.80*Math.pow(1-t,2.05),width=.17+.56*p*Math.pow(1-t,1.6);
    if(opacity<.012)continue;
    for(const image of lensImages(x+Math.cos(theta)*dist,y+Math.sin(theta)*dist,R,px,py)){
-    dot(image.x,image.y,width,opacity*Math.min(1.3,image.mag),"236,245,255");
+    drawCompactImage(image,width,opacity,"236,245,255",false);
    }
   }
  }
  drawLensedStar(x,y,core,Math.min(1,s.alpha*.45+p),color,R,px,py);
 }
-function draw(now,dt=0){ctx.clearRect(0,0,w,h);const R=Math.min(100,Math.max(68,w*.065))*pointer.power,px=pointer.x,py=pointer.y,animated=!reduced.matches;
+function draw(now,dt=0){ctx.clearRect(0,0,w,h);const R=Math.min(68,Math.max(39,w*.047))*pointer.power,px=pointer.x,py=pointer.y,animated=!reduced.matches;
  if(animated)updateNova(dt);
  for(const s of stars){const x=s.x,y=((s.y-scroll*s.depth)%h+h)%h;if(animated&&nova&&nova.star===s){drawNova(x,y,s,novaEnvelope(skyTime-nova.start),R,px,py);continue}const a=Math.min(.95,s.alpha*(s.remnant?.13:1)*(animated?variableFlux(s,skyTime)*(.92+.08*Math.sin(now*.00065+s.phase)):1));drawLensedStar(x,y,s.remnant?.42:s.size,a,s.color,R,px,py,s.planet)}
  if(animated)drawTravelStars(dt,R,px,py);
-if(R>1){const g=ctx.createRadialGradient(px,py,0,px,py,R*.27);g.addColorStop(0,"rgba(2,4,8,"+(.72*pointer.power)+")");g.addColorStop(1,"rgba(2,4,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R*.27,0,Math.PI*2);ctx.fill()}}
-function frame(now){raf=0;if(!visible)return;const dt=Math.min(50,now-(last||now));last=now;const target=enabled&&pointer.active?1:0,k=1-Math.exp(-dt/42);pointer.x+=(pointer.tx-pointer.x)*k;pointer.y+=(pointer.ty-pointer.y)*k;pointer.power+=(target-pointer.power)*k;if(!reduced.matches||dirty){draw(now,dt);dirty=false}if(!reduced.matches)raf=requestAnimationFrame(frame)}
+if(R>.001){const g=ctx.createRadialGradient(px,py,0,px,py,R*.27);g.addColorStop(0,"rgba(2,4,8,"+(.72*pointer.power)+")");g.addColorStop(1,"rgba(2,4,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R*.27,0,Math.PI*2);ctx.fill()}}
+function frame(now){raf=0;if(!visible)return;const dt=Math.min(50,now-(last||now));last=now;const target=enabled&&pointer.active?1:0,k=1-Math.exp(-dt/85);pointer.x+=(pointer.tx-pointer.x)*k;pointer.y+=(pointer.ty-pointer.y)*k;pointer.power+=(target-pointer.power)*k;if(!reduced.matches||dirty){draw(now,dt);dirty=false}if(!reduced.matches)raf=requestAnimationFrame(frame)}
 function wake(){if(!raf&&visible&&!reduced.matches){last=0;raf=requestAnimationFrame(frame)}}
 function updateToggle(){toggle.setAttribute("aria-pressed",String(enabled));lensText.textContent=language==="en"?"LENS / "+(enabled?"ON":"OFF"):"引力透镜 / "+(enabled?"开启":"关闭");toggle.disabled=reduced.matches;toggle.title=reduced.matches?"Disabled by reduced-motion preference":"Toggle gravitational lens effect"}
 toggle.addEventListener("click",()=>{if(reduced.matches)return;enabled=!enabled;updateToggle();wake()});
