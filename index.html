@@ -48,14 +48,39 @@
 <script>
 (()=>{"use strict";
 const canvas=document.getElementById("sky"),ctx=canvas.getContext("2d"),reduced=matchMedia("(prefers-reduced-motion: reduce)"),fine=matchMedia("(pointer:fine)"),toggle=document.getElementById("lens-toggle"),lensText=document.getElementById("lens-text");
-let w=0,h=0,dpr=1,stars=[],raf=0,dirty=true,enabled=fine.matches&&!reduced.matches,language="en",last=0,scroll=0,visible=!document.hidden;
+let w=0,h=0,dpr=1,stars=[],travelStars=[],raf=0,dirty=true,enabled=fine.matches&&!reduced.matches,language="en",last=0,scroll=0,visible=!document.hidden;
 const pointer={x:0,y:0,tx:0,ty:0,power:0,active:false,initialized:false};
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
-function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);const r=rng(80126),n=Math.min(1800,Math.max(330,Math.round(w*h/1050)));stars=[];for(let i=0;i<n;i++){const band=i<n*.26,x=r()*w,y=band?((h*.16+x*.45+(r()+r()+r()-1.5)*h*.33)%h+h)%h:r()*h;stars.push({x,y,size:.35+Math.pow(r(),5)*1.8,alpha:.13+r()*.58,phase:r()*6.28,depth:.03+r()*.1,color:r()<.17?"190,215,255":"234,242,255"})}dirty=true;draw(performance.now());wake()}
+// A sparse perspective layer: distant points approach, brighten slightly and fade before passing the observer.
+const travelRandom=rng(912735),clampTravel=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resetTravelStar(s,initial=false){
+ const angle=travelRandom()*Math.PI*2,rad=.12+Math.pow(travelRandom(),.72)*1.05;
+ s.x=Math.cos(angle)*rad;s.y=Math.sin(angle)*rad;
+ s.z=initial?.65+travelRandom()*1.55:2.05+travelRandom()*.15;
+ s.speed=.045+travelRandom()*.045;
+ s.size=.42+Math.pow(travelRandom(),2)*.40;
+ s.alpha=.20+travelRandom()*.30;
+ s.color=travelRandom()<.23?"190,215,255":"234,242,255";
+ return s;
+}
+function drawTravelStars(dt){
+ const scale=Math.min(w,h)*.60,cx=w*.50,cy=h*.48;
+ for(const s of travelStars){
+  s.z-=s.speed*Math.max(0,Math.min(dt,50))*.001;
+  if(s.z<=.48){resetTravelStar(s);continue}
+  const x=cx+s.x*scale/s.z,y=cy+s.y*scale/s.z;
+  if(x< -12||x>w+12||y< -12||y>h+12){resetTravelStar(s);continue}
+  const size=clampTravel(s.size*(.62+.85/s.z),.35,1.65);
+  const fadeIn=clampTravel((2.2-s.z)/.32,0,1),fadeOut=clampTravel((s.z-.48)/.30,0,1);
+  const a=s.alpha*fadeIn*fadeOut*clampTravel(.48+.50/s.z,0,1);
+  dot(x,y,size,a,s.color);
+ }
+}
+function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);const r=rng(80126),n=Math.min(1800,Math.max(330,Math.round(w*h/1050)));stars=[];for(let i=0;i<n;i++){const band=i<n*.26,x=r()*w,y=band?((h*.16+x*.45+(r()+r()+r()-1.5)*h*.33)%h+h)%h:r()*h;stars.push({x,y,size:.35+Math.pow(r(),5)*1.8,alpha:.13+r()*.58,phase:r()*6.28,depth:.03+r()*.1,color:r()<.17?"190,215,255":"234,242,255"})}travelStars=Array.from({length:Math.max(24,Math.min(88,Math.round(w*h/26000)))},()=>resetTravelStar({},true));dirty=true;draw(performance.now());wake()}
 function dot(x,y,s,a,c){if(a<.015||x< -20||x>w+20||y< -20||y>h+20)return;ctx.fillStyle="rgba("+c+","+Math.min(.95,a)+")";ctx.beginPath();ctx.arc(x,y,s,0,Math.PI*2);ctx.fill()}
 function arc(x,y,r,angle,span,size,alpha,color){if(alpha<.025)return;ctx.strokeStyle="rgba("+color+","+Math.min(.95,alpha)+")";ctx.lineWidth=Math.max(.5,size*1.1);ctx.lineCap="round";ctx.beginPath();ctx.arc(x,y,r,angle-span/2,angle+span/2);ctx.stroke()}
-function draw(now){ctx.clearRect(0,0,w,h);const R=Math.min(68,Math.max(39,w*.047))*pointer.power,px=pointer.x,py=pointer.y,animated=!reduced.matches;for(const s of stars){let x=s.x,y=((s.y-scroll*s.depth)%h+h)%h;let a=s.alpha*(animated?.86+.14*Math.sin(now*.00065+s.phase):1);if(R<1){dot(x,y,s.size,a,s.color);continue}const dx=x-px,dy=y-py,b=Math.hypot(dx,dy);if(b>R*5){dot(x,y,s.size,a,s.color);continue}const beta=Math.max(b,1),angle=Math.atan2(dy,dx),q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2,u=beta/R,mag=(u*u+2)/(u*Math.sqrt(u*u+4)),muPlus=Math.min(5,(mag+1)/2),muMinus=Math.min(3,(mag-1)/2),blend=1-Math.min(1,Math.max(0,(b/R-4)));const primary=beta+(plus-beta)*blend;const secondAlpha=a*muMinus*blend;const stretch=Math.min(2.2,.025+R*1.5/(beta*beta+12));if(b<R*.37){arc(px,py,plus,angle,stretch,s.size,a*muPlus,s.color);arc(px,py,minus,angle+Math.PI,stretch*.8,s.size,secondAlpha,s.color)}else{dot(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,s.size*Math.min(1.65,Math.sqrt(muPlus)),a*muPlus,s.color);dot(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,s.size*Math.min(1.4,Math.sqrt(muMinus)),secondAlpha,s.color)}}if(R>1){const g=ctx.createRadialGradient(px,py,0,px,py,R*.27);g.addColorStop(0,"rgba(2,4,8,"+(.72*pointer.power)+")");g.addColorStop(1,"rgba(2,4,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R*.27,0,Math.PI*2);ctx.fill()}}
-function frame(now){raf=0;if(!visible)return;const dt=Math.min(50,now-(last||now));last=now;const target=enabled&&pointer.active?1:0,k=1-Math.exp(-dt/85);pointer.x+=(pointer.tx-pointer.x)*k;pointer.y+=(pointer.ty-pointer.y)*k;pointer.power+=(target-pointer.power)*k;if(!reduced.matches||dirty){draw(now);dirty=false}if(!reduced.matches)raf=requestAnimationFrame(frame)}
+function draw(now,dt=0){ctx.clearRect(0,0,w,h);const R=Math.min(68,Math.max(39,w*.047))*pointer.power,px=pointer.x,py=pointer.y,animated=!reduced.matches;for(const s of stars){let x=s.x,y=((s.y-scroll*s.depth)%h+h)%h;let a=s.alpha*(animated?.86+.14*Math.sin(now*.00065+s.phase):1);if(R<1){dot(x,y,s.size,a,s.color);continue}const dx=x-px,dy=y-py,b=Math.hypot(dx,dy);if(b>R*5){dot(x,y,s.size,a,s.color);continue}const beta=Math.max(b,1),angle=Math.atan2(dy,dx),q=Math.sqrt(beta*beta+4*R*R),plus=(beta+q)/2,minus=(q-beta)/2,u=beta/R,mag=(u*u+2)/(u*Math.sqrt(u*u+4)),muPlus=Math.min(5,(mag+1)/2),muMinus=Math.min(3,(mag-1)/2),blend=1-Math.min(1,Math.max(0,(b/R-4)));const primary=beta+(plus-beta)*blend;const secondAlpha=a*muMinus*blend;const stretch=Math.min(2.2,.025+R*1.5/(beta*beta+12));if(b<R*.37){arc(px,py,plus,angle,stretch,s.size,a*muPlus,s.color);arc(px,py,minus,angle+Math.PI,stretch*.8,s.size,secondAlpha,s.color)}else{dot(px+Math.cos(angle)*primary,py+Math.sin(angle)*primary,s.size*Math.min(1.65,Math.sqrt(muPlus)),a*muPlus,s.color);dot(px-Math.cos(angle)*minus,py-Math.sin(angle)*minus,s.size*Math.min(1.4,Math.sqrt(muMinus)),secondAlpha,s.color)}}if(animated)drawTravelStars(dt);if(R>1){const g=ctx.createRadialGradient(px,py,0,px,py,R*.27);g.addColorStop(0,"rgba(2,4,8,"+(.72*pointer.power)+")");g.addColorStop(1,"rgba(2,4,8,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R*.27,0,Math.PI*2);ctx.fill()}}
+function frame(now){raf=0;if(!visible)return;const dt=Math.min(50,now-(last||now));last=now;const target=enabled&&pointer.active?1:0,k=1-Math.exp(-dt/85);pointer.x+=(pointer.tx-pointer.x)*k;pointer.y+=(pointer.ty-pointer.y)*k;pointer.power+=(target-pointer.power)*k;if(!reduced.matches||dirty){draw(now,dt);dirty=false}if(!reduced.matches)raf=requestAnimationFrame(frame)}
 function wake(){if(!raf&&visible&&!reduced.matches){last=0;raf=requestAnimationFrame(frame)}}
 function updateToggle(){toggle.setAttribute("aria-pressed",String(enabled));lensText.textContent=language==="en"?"LENS / "+(enabled?"ON":"OFF"):"引力透镜 / "+(enabled?"开启":"关闭");toggle.disabled=reduced.matches;toggle.title=reduced.matches?"Disabled by reduced-motion preference":"Toggle gravitational lens effect"}
 toggle.addEventListener("click",()=>{if(reduced.matches)return;enabled=!enabled;updateToggle();wake()});
